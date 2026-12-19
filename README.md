@@ -29,7 +29,9 @@ Do not unplug the cable during a flash, do not flash an image built for another 
 
 ## Flash a release (no building)
 
-[`tools/flash.py`](tools/flash.py) (Python 3.9+, standard library only) downloads the latest release and `sinowisp`, verifies `SHA256SUMS`, prompts before writing, and flashes the keyboard.
+On Windows, you can download `aula-f75-flasher-<version>-windows-x64.exe` from the [latest release](https://github.com/Dozairu/smk_aulaF75/releases/latest). It bundles `sinowisp` and the recommended firmware with no Python needed, saves backups in the same folder as the `.exe`, and guides you through backing up stock firmware before flashing. Close AULA F75 software, OpenRGB, SignalRGB, and Vial/VIA browser tabs before typing `CONFIRM`.
+
+On Linux, macOS, or Windows with Python 3.9+, [`tools/flash.py`](tools/flash.py) (standard library only) downloads the latest release and `sinowisp`, verifies `SHA256SUMS`, prompts before writing, and flashes the keyboard.
 
 Download the script:
 

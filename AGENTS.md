@@ -18,7 +18,7 @@ This firmware is for the classic SH68F90A model only. It is not compatible with 
 | `src/keyboards/aula-f75/` | AULA F75 board files, `kbdef.h`, `kb.c`, `aula_rf.c`, `aula_rgb.c`, `aula_fx.c`, `aula_status.c`, `aula_encoder.c`, `aula_macro.c`, `aula_vialrgb.c`, `vial.json`, `layouts/default/` |
 | `src/smk/` | Core firmware: USB HID, matrix scan, tick, sleep, settings, `action.c`, VIA/Vial |
 | `src/sino51lib/` | SH68F90 / SH68F89 / SH68F881 HAL drivers (clock, GPIO, PWM, SSP flash, UART, USB, sleep) |
-| `tools/` | `flash.py`, `vial_probe.py`, `smk-console/` (Rust HID debug console), `signalrgb/`, `ucsim/` |
+| `tools/` | `flash.py`, `vial_probe.py`, `win_flasher/` (bundled Windows flasher), `smk-console/` (Rust HID debug console), `signalrgb/`, `ucsim/` |
 | `utils/` | `check_interrupts.py`, `flash_keep.py`, `vial_definition.py`, `led_geometry_gen.c`, `boot_*.py`, `70-aula-f75-vial.rules` |
 | `tests/` | `tests/host/test_action.c` (host gcc tests) and `tests/test_*.py` (patched uCsim simulator tests) |
 | `docs/` | Firmware, Vial/VIA, bootloader, platform, and AULA F75 hardware/RE documentation |
@@ -84,7 +84,7 @@ Check `build-vial/aula-f75_default_smk.mem` after any C or layout change.
 - P3 PWM loading order and polarity: `aula_rgb_load_column()` rotates P3 channels (`PWM03..05` for row 4 before `PWM00..02` for row 5). Polarity is direct: `DUTY1 = 0xB4 + ch` fixed at init, `DUTY2 = (value << 2) + phase` clamped to `0x04B0`.
 - Sleep ordering: `rf_sleep_prepare()` must drain TX before disabling EUART0 so `P0.2` is not left stuck LOW. `user_sleep_wake()` must call `user_gpio_init()` before `rf_sleep_wake()` so `P7.4` and `P4.5` are restored as mode-switch inputs.
 - Shared `user_settings` size: do not alter `user_settings` layout without checking all boards in `nvm.c`. AULA F75 reuses existing fields: `ul_effect` (color mode 0-8), `ul_brightness` (scroll direction), `battery_indicator_on` (`IND_STATUS`), `led_color` (`IND_CAPS`), `ul_speed` (`IND_CHARGE`), and `rf_link` (BT slot 1-3).
-- Dynamic store version: any change to the Vial/VIA store layout in `src/smk/dynamic_keymap.h` requires bumping the storage version in `src/smk/dynamic_keymap.c` (resets saved layouts on first boot, including under `flash_keep`).
+- Dynamic store version: any change to the Vial/VIA store layout in `src/smk/dynamic_keymap.h` requires bumping the storage version in `src/smk/dynamic_keymap.c` (resets saved layouts on first boot, including under `flash_keep`). If the kept flash range (`58368..60928`, `0xE400-0xEDFF`) changes, keep `KEEP_START`/`KEEP_END` synced across `tools/flash.py`, `utils/flash_keep.py`, and `tools/win_flasher/aula_f75_flasher.c`.
 - Vial identity: keep `vial_uid` (`83f6f3c6dbd75a01`) in `src/keyboards/aula-f75/meson.build` and USB serial (`vial:f64c2b3c` in `meson.build`) unchanged for Vial protocol compatibility.
 - Raw HID contention: Vial, OpenRGB (VialRGB Direct Mode), and SignalRGB share the single EP2 Raw HID interface (`0xFF60:0x0061`). Active RGB streaming causes Vial to time out until the RGB software stops output ("Lights Off" in OpenRGB is sufficient) or is closed.
 - Non-VIA EP0 LED handling: keep the 2-byte `SET_REPORT (OUTPUT)` LED path in `src/smk/usb.c` guarded by `#ifdef VIA_ENABLE` so `sim-tests` (`test_led_report_with_wrong_length_stalls`) keeps passing.

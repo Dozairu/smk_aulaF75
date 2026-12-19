@@ -11,14 +11,22 @@ import tempfile
 from pathlib import Path
 
 
-def find_tool(name: str) -> str:
+def find_tool(name: str, toolchain_dir: Path | None) -> str:
+    candidates: list[Path] = []
+    if toolchain_dir is not None:
+        candidates.append(toolchain_dir / f"{name}.exe")
+        candidates.append(toolchain_dir / name)
+    candidates.extend([
+        Path(r"C:\msys64\ucrt64\bin") / f"{name}.exe",
+        Path(r"C:\msys64\mingw64\bin") / f"{name}.exe",
+    ])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
     found = shutil.which(name)
     if found:
         return found
-    msys_candidate = Path(r"C:\msys64\ucrt64\bin") / f"{name}.exe"
-    if msys_candidate.is_file():
-        return str(msys_candidate)
-    sys.exit(f"error: could not find {name} on PATH or in C:\\msys64\\ucrt64\\bin")
+    sys.exit(f"error: could not find {name} in toolchain paths or on PATH")
 
 
 def sha256_file(path: Path) -> str:
@@ -27,6 +35,11 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 16), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def c_string_literal(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
 
 
 def main() -> int:
@@ -39,6 +52,7 @@ def main() -> int:
     parser.add_argument("--hex", type=Path, default=repo_root / "build-vial" / "aula-f75_default_smk.hex", help="Path to firmware .hex")
     parser.add_argument("--output", type=Path, default=workspace_root / "aula-f75-flasher.exe", help="Output .exe path")
     parser.add_argument("--version", default=None, help="Optional firmware version string embedded as FW_VERSION")
+    parser.add_argument("--toolchain-dir", type=Path, default=None, help="Optional directory containing windres and gcc")
     parser.add_argument("--no-test", action="store_true", help="Skip running --self-test after building")
     args = parser.parse_args()
 
@@ -51,8 +65,8 @@ def main() -> int:
     if not hex_path.is_file():
         sys.exit(f"error: firmware .hex not found: {hex_path}")
 
-    windres = find_tool("windres")
-    gcc = find_tool("gcc")
+    windres = find_tool("windres", args.toolchain_dir)
+    gcc = find_tool("gcc", args.toolchain_dir)
 
     env = os.environ.copy()
     tool_dirs = [str(Path(windres).parent), str(Path(gcc).parent)]
@@ -60,18 +74,22 @@ def main() -> int:
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    sinowisp_rc = sinowisp_path.as_posix()
-    hex_rc = hex_path.as_posix()
-
     with tempfile.TemporaryDirectory(prefix="win-flasher-build-") as tmp:
-        res_obj = Path(tmp) / "resources.o"
+        tmp_dir = Path(tmp)
+        res_paths = tmp_dir / "resource_paths.h"
+        res_paths.write_text(
+            f"#define SINOWISP_EXE_PATH {c_string_literal(sinowisp_path.as_posix())}\n"
+            f"#define FIRMWARE_HEX_PATH {c_string_literal(hex_path.as_posix())}\n",
+            encoding="utf-8",
+        )
+        res_obj = tmp_dir / "resources.o"
 
         windres_cmd = [
             windres,
             "-I",
+            str(tmp_dir),
+            "-I",
             str(here),
-            f'-DSINOWISP_EXE_PATH=\\"{sinowisp_rc}\\"',
-            f'-DFIRMWARE_HEX_PATH=\\"{hex_rc}\\"',
             str(here / "resources.rc"),
             "-O",
             "coff",
@@ -87,11 +105,12 @@ def main() -> int:
             "-Wall",
             "-Wextra",
             "-Werror",
+            "-static-libgcc",
             "-s",
             f"-I{here}",
         ]
         if args.version:
-            gcc_cmd.append(f'-DFW_VERSION="{args.version}"')
+            gcc_cmd.append(f"-DFW_VERSION={c_string_literal(args.version)}")
         gcc_cmd.extend([
             str(here / "aula_f75_flasher.c"),
             str(res_obj),

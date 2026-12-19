@@ -1,5 +1,11 @@
 #include "resources.h"
 
+#if defined(__has_include)
+#    if __has_include("resource_paths.h")
+#        include "resource_paths.h"
+#    endif
+#endif
+
 #ifndef SINOWISP_EXE_PATH
 #    define SINOWISP_EXE_PATH "sinowisp.exe"
 #endif
