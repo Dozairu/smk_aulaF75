@@ -1,0 +1,11 @@
+#include "resources.h"
+
+#ifndef SINOWISP_EXE_PATH
+#    define SINOWISP_EXE_PATH "sinowisp.exe"
+#endif
+#ifndef FIRMWARE_HEX_PATH
+#    define FIRMWARE_HEX_PATH "aula-f75_default_smk.hex"
+#endif
+
+IDR_SINOWISP_EXE RCDATA SINOWISP_EXE_PATH
+IDR_FIRMWARE_HEX RCDATA FIRMWARE_HEX_PATH
