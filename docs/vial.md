@@ -1,40 +1,31 @@
 # Vial
 
-SMK can speak the [Vial](https://get.vial.today/) protocol on top of [VIA](via.md): the keyboard
-serves its own layout definition (no JSON to load), and Vial GUI / [vial.rocks](https://vial.rocks)
-can edit tap-hold, tap dance, combos, key overrides, QMK settings and lighting — on Linux, macOS and
-Windows, and portable to and from any other Vial keyboard (File → Save / Load layout).
+SMK implements the Vial protocol on top of [VIA](via.md). The keyboard serves its own compressed layout definition so no JSON file is needed, and [vial.rocks](https://vial.rocks) in a Chromium-based browser can edit tap-hold, tap dance, combos, key overrides, QMK settings, and lighting on Linux, macOS, and Windows. Saved layouts can be exported and loaded across other Vial keyboards (`File -> Save / Load layout`).
 
-Currently ported board: **AULA F75** (`src/keyboards/aula-f75`).
+Supported board: AULA F75 (`src/keyboards/aula-f75`).
 
-The Vial build reports the USB serial number `vial:f64c2b3c`. The Vial desktop app only lists keyboards
-whose serial contains that string (the browser version, [vial.rocks](https://vial.rocks), finds the
-keyboard by its raw HID interface instead). An earlier build reported `0001` and so showed up in the
-browser only; override it with `-Dusb_serial=...` if you must, but then the desktop app won't see it.
+Vial builds report USB serial `vial:f64c2b3c`, matching the standard Vial serial prefix. Override it with `-Dusb_serial=...` only if needed for custom identification.
 
 ## Building and flashing
 
 ```sh
 nix develop
 meson setup build-vial -Dvia=enabled -Dvial=enabled --buildtype=release \
-      -Dautotype=false -Drf_diag=false   # optional: frees ~1.35 KB, see below
+      -Dautotype=false -Drf_diag=false   # optional: frees ~1.35 KB of flash
 meson compile -C build-vial aula-f75_default_smk.hex
-meson test -C build-vial action               # key engine unit tests (host gcc)
+meson test -C build-vial action          # host gcc tests for src/smk/action.c
 ```
 
-Two flash targets (both write over USB ISP with `sinowisp`):
+Flash targets (both write over USB ISP using `sinowisp`):
 
 | Target | Effect |
-|---|---|
-| `meson compile -C build-vial aula-f75_default_flash` | clean: keymap, macros, Vial settings and lighting back to defaults |
-| `meson compile -C build-vial aula-f75_default_flash_keep` | keeps them: reads the current flash first, carries the saved-data sectors into the new image ([`utils/flash_keep.py`](../utils/flash_keep.py)); if the read fails, nothing is written |
+| --- | --- |
+| `meson compile -C build-vial aula-f75_default_flash` | Clean flash; resets keymap, macros, Vial settings, and lighting to defaults |
+| `meson compile -C build-vial aula-f75_default_flash_keep` | Reads flash first and preserves saved sectors ([`utils/flash_keep.py`](../utils/flash_keep.py)); aborts if read fails |
 
-`flash_keep` cannot carry data across a **storage version** change (see below): the firmware rejects
-the old layout at boot and starts from defaults, exactly like a clean flash. Save your layout in
-Vial first (File → Save current layout) and load it back after.
+`flash_keep` cannot migrate data across a storage version bump. When the storage version changes, the firmware rejects the old store at boot and loads defaults. Export your layout in Vial (`File -> Save current layout`) before upgrading.
 
-Without root, `sinowisp` needs access to the keyboard in both modes; on NixOS (where
-`services.udev.extraRules` lands in `99-local.rules`, too late for `uaccess`) use a group:
+For non-root Linux access, `sinowisp` and Vial need permissions in both normal (`258a:010c`) and bootloader (`0603:1020`) modes. On NixOS (`services.udev.extraRules` runs too late for `uaccess`), grant group access:
 
 ```nix
 services.udev.extraRules = ''
@@ -45,66 +36,60 @@ services.udev.extraRules = ''
 '';
 ```
 
-### Enabling on a board
+### Enabling Vial on a board
 
-`-Dvial=enabled` needs `-Dvia=enabled`. A board opts in through its `meson.build` options:
+`-Dvial=enabled` requires `-Dvia=enabled`. A board opts in via its `meson.build` `options` dictionary:
 
 | Option | Meaning |
-|---|---|
-| `vial_uid` | 8 random bytes (hex), fixed forever: Vial GUI identifies the keyboard model by it |
-| `vial_unlock_rows`, `vial_unlock_cols` | the unlock chord (F75: Esc + Enter), held ~5 s when Vial asks |
-| `vialrgb` | `'true'`: the board implements `vialrgb.h` (Vial's Lighting tab) |
-| `vial_json` | definition file, default `vial.json` — compressed into the firmware by [`utils/vial_definition.py`](../utils/vial_definition.py) |
+| --- | --- |
+| `vial_uid` | 8 random bytes in hex, fixed forever so Vial recognizes the model |
+| `vial_unlock_rows`, `vial_unlock_cols` | Unlock chord coordinates (F75: `Esc + Enter`), held ~5 s when Vial prompts |
+| `vialrgb` | `'true'` if the board implements `vialrgb.h` |
+| `vial_json` | Definition file (default `vial.json`), compressed by [`utils/vial_definition.py`](../utils/vial_definition.py) |
 
 Boards without `vial_uid` stay plain VIA.
 
-## What works
+## Supported features
 
 | Vial tab | Support |
-|---|---|
-| Keymap, Layers | 4 layers, every key + the encoder (ccw / press / cw) |
-| Macros | VIA macros incl. Vial's delays and extended keycodes |
-| Lighting (VialRGB) | effect, speed, brightness, colour picker, Direct mode (80 LEDs, OpenRGB) — see below |
-| Tap Dance | 8 entries: tap, hold, double tap, tap + hold, own tapping term |
-| Combos | 8 entries, up to 4 keys each, any keycode as output |
-| Key Overrides | 4 entries (trigger-down activation, see gaps) |
-| QMK Settings | see below |
-| Matrix tester | yes (when unlocked) |
+| --- | --- |
+| Keymap, Layers | 4 layers, all 80 keys plus encoder (`ccw`, `press`, `cw`) |
+| Macros | VIA macros including Vial delays and extended keycodes |
+| Lighting (VialRGB) | Effect, speed, brightness, color picker, Direct mode (80 LEDs, OpenRGB) |
+| Tap Dance | 8 entries: tap, hold, double tap, tap + hold, per-entry tapping term |
+| Combos | 8 entries, up to 4 keys each, any output keycode |
+| Key Overrides | 4 entries (trigger-down activation; see gaps below) |
+| QMK Settings | Magic, Grave Escape, Tap-Hold, Combo, One Shot Keys |
+| Matrix tester | Supported when unlocked |
 
 ### Key engine
 
-[`src/smk/action.c`](../src/smk/action.c) is a portable re-implementation of the QMK action
-semantics Vial expects (host-tested: `tests/host/test_action.c`):
+[`src/smk/action.c`](../src/smk/action.c) implements QMK action semantics (tested on host in [`tests/host/test_action.c`](../tests/host/test_action.c)):
 
-- layers: `MO` `TG` `TO` `DF` `TT` `LM` `OSL`, `LT`, layer mask + default layer, transparent keys;
-- tap-hold `MT` / `LT` / `TT` with tapping term, permissive hold, hold on other key press, retro
-  tapping, quick tap term; one-shot mods / layers with timeout and tap toggle; modded keycodes;
-- tap dance, combos (a buffering stage in front of the engine), key overrides;
-- quantum keycodes: `QK_BOOT`, `EE_CLR`, Grave Escape, Space Cadet, Caps Word, Repeat, Alt Repeat
-  (QMK's built-in pairs), Layer Lock, tri-layer (`FN_MO13` / `FN_MO23`), combo on/off, Magic
-  keycodes, the `RGB_*` / `RM_*` lighting keys.
+- Layers: `MO`, `TG`, `TO`, `DF`, `TT`, `LM`, `OSL`, `LT`, layer mask + default layer, transparent keys.
+- Tap-hold (`MT` / `LT` / `TT`): tapping term, permissive hold, hold on other key press, retro tapping, quick tap term.
+- One-shot mods and layers with timeout and tap toggle; modded keycodes.
+- Tap dance, combos (queued in front of the action engine), and key overrides.
+- Quantum keycodes: `QK_BOOT`, `EE_CLR`, Grave Escape, Space Cadet, Caps Word, Repeat, Alt Repeat (built-in QMK pairs), Layer Lock, tri-layer (`FN_MO13` / `FN_MO23`), combo toggle, Magic keycodes, and `RGB_*` / `RM_*` lighting keys.
 
-Vial hides **Repeat / Alt Repeat** from its picker on keyboards without an Alt Repeat table; assign
-them with the **Any** key (`QK_REP`, `QK_AREP`).
+Vial hides Repeat / Alt Repeat from its key picker when a board has no custom Alt Repeat table; assign them via Any key (`QK_REP`, `QK_AREP`).
 
 ### QMK settings
 
 | Tab | Settings |
-|---|---|
-| Magic | swap Caps/LCtrl, Caps as Ctrl, swap Alt/GUI (L, R), swap Ctrl/GUI (L, R), no GUI, swap `` ` ``/Esc, swap `\`/Backspace, NKRO |
-| Grave Escape | the four "always Escape with …" overrides |
-| Tap-Hold | tapping term, permissive hold, hold on other key press, retro tapping, quick tap term, tapping toggle |
-| Combo | combo term |
-| One Shot Keys | tap toggle, timeout |
+| --- | --- |
+| Magic | Swap Caps/LCtrl, Caps as Ctrl, swap Alt/GUI (L, R), swap Ctrl/GUI (L, R), no GUI, swap `` ` ``/Esc, swap `\`/Backspace, NKRO |
+| Grave Escape | Four "always Escape with ..." overrides |
+| Tap-Hold | Tapping term, permissive hold, hold on other key press, retro tapping, quick tap term, tapping toggle |
+| Combo | Combo term |
+| One Shot Keys | Tap toggle, timeout |
 
 ### Lighting (VialRGB)
 
-[`aula_vialrgb.c`](../src/keyboards/aula-f75/aula_vialrgb.c) maps Vial onto the Aula effect engine.
-Vial only knows QMK's effect names, so every Aula effect appears twice — single colour and rainbow —
-under the closest QMK name:
+[`aula_vialrgb.c`](../src/keyboards/aula-f75/aula_vialrgb.c) maps VialRGB onto the Aula effect engine. Because Vial only displays QMK effect names, each Aula effect appears twice under the closest QMK names (single color and rainbow):
 
-| Aula effect | single colour | rainbow |
-|---|---|---|
+| Aula effect | Single color | Rainbow |
+| --- | --- | --- |
 | Solid | Solid Color | Cycle All |
 | Horizontal Wave | Gradient Left Right | Cycle Left Right |
 | Vertical Wave | Gradient Up Down | Cycle Up Down |
@@ -120,67 +105,53 @@ under the closest QMK name:
 | Ripple | Solid Splash | Splash |
 | Lake | Solid Multisplash | Multisplash |
 
-The colour picker sets colour mode 8 ("custom"): the hue goes through the factory colour wheel and
-saturation blends toward white, like the stock colours (Vial's on-screen swatch will not match the
-LEDs exactly). Brightness maps onto the 10 stock levels, speed onto the 5. The Fn lighting keys and
-Vial reads their changes back. The VIA custom lighting menu (channel 3) is not built with VialRGB --
-Vial cannot show it, and the VIA app does not talk to a Vial board. Its indicator toggles are keys
-instead, in Vial's User tab: `IND_STATUS` (Esc/F1 status LED), `IND_CAPS` (Caps Lock LED),
-`IND_CHARGE` (charging / low battery); scroll direction is `DIR_TOG`.
+The color picker writes color mode `8` (custom): hue indexes the factory color wheel and saturation blends toward white, so Vial's on-screen swatch approximates the physical LEDs. Brightness maps to 10 stock levels and speed maps to 5. Changes made with `Fn` lighting keys are read back by Vial.
 
-**Direct mode (OpenRGB / SignalRGB coexistence):** Effect ID `1` (`VIALRGB_EFFECT_DIRECT`, `FX_DIRECT`)
-enables per-LED HSV control from **OpenRGB** over VialRGB (`VIALRGB_GET_NUMBER_LEDS` = `80`,
-`VIALRGB_GET_LED_INFO` `0x08 0x44`, `VIALRGB_DIRECT_FASTSET` `0x07 0x42`). An 80-entry `__code` ROM
-table (`vialrgb_leds[80]`) maps indices `0..79` to the exact 80 physical backlit keys on the ANSI
-AULA F75 (9 packets per frame, excluding keyless grid holes and unused ISO slots `(3,12)`, `(4,12)`,
-`(5,10)`). OpenRGB shares the existing `270 B` `direct_rgb[6][15][3]` XRAM frame buffer with
-**SignalRGB** (`0xF0`/`0xF1`), using a 1-bit `direct_vialrgb` flag so static OpenRGB colours stay
-active indefinitely while SignalRGB retains its ~3 s timeout watchdog. Incoming direct packets write
-immediately to `duty_cache` via `aula_rgb_set()` for full `333.3 Hz` (`3.0 ms`) PWM updates. In
-OpenRGB, add the keyboard under *Settings → QMK (VialRGB Protocol)* with USB VID:PID `258A:010C` (and
-stop any background OpenRGB service holding the local server port if devices are not listed).
+The VIA custom lighting menu (channel 3) is omitted in VialRGB builds because Vial cannot display it. Indicator toggles are mapped to custom keycodes in Vial's User tab instead: `IND_STATUS` (`Esc`/`F1` LED), `IND_CAPS` (Caps Lock LED), `IND_CHARGE` (charging / low battery), and `DIR_TOG` (scroll direction).
+
+Direct mode (OpenRGB and SignalRGB):
+
+- Effect ID `1` (`VIALRGB_EFFECT_DIRECT` / `FX_DIRECT`) exposes per-LED HSV control for OpenRGB (`VIALRGB_GET_NUMBER_LEDS = 80`, `VIALRGB_GET_LED_INFO` `0x08 0x44`, `VIALRGB_DIRECT_FASTSET` `0x07 0x42`).
+- An 80-entry `__code` ROM table (`vialrgb_leds[80]`) maps indices `0..79` to the 80 backlit ANSI keys (9 packets per frame, excluding keyless holes and unused ISO slots `(3,12)`, `(4,12)`, `(5,10)`).
+- OpenRGB shares the `270 B` `direct_rgb[6][15][3]` XRAM frame buffer with SignalRGB (`0xF0`/`0xF1`). A 1-bit `direct_vialrgb` flag keeps static OpenRGB scenes active indefinitely, while SignalRGB retains its ~3 s watchdog timeout.
+- Direct packets write straight into `duty_cache` via `aula_rgb_set()` for `333.3 Hz` (`3.0 ms`) PWM updates.
+- In OpenRGB on Windows, add the board under `Settings -> QMK (VialRGB Protocol)` with USB VID:PID `258A:010C` (stop any background OpenRGB service holding the local server port if the keyboard does not appear).
+- Because OpenRGB, SignalRGB, and Vial share the single `0xFF60:0x0061` Raw HID endpoint, Vial will time out while RGB software is actively driving the keyboard. Turn off the RGB software first before using Vial ("Lights Off" in OpenRGB is sufficient).
 
 ## Storage
 
-The VIA store (4 × 512 B flash sectors at `0xE400`, mirrored in XRAM) gains a Vial area after the
-encoder map:
+The dynamic store (4 x 512 B flash sectors at `0xE400`, mirrored in XRAM) appends a Vial block after the encoder map:
 
-| Bytes | Content |
-|---|---|
-| 32 | QMK settings, the VialRGB hue / saturation (layout in `vial.c`) |
-| 8 × 10 | tap dances (`vial_tap_dance_entry_t`) |
-| 8 × 10 | combos (`vial_combo_entry_t`) |
-| 4 × 10 | key overrides (`vial_key_override_entry_t`) |
+| Bytes | Contents |
+| --- | --- |
+| 32 | QMK settings plus VialRGB hue and saturation (layout in `vial.c`) |
+| 8 x 10 | Tap dances (`vial_tap_dance_entry_t`) |
+| 8 x 10 | Combos (`vial_combo_entry_t`) |
+| 4 x 10 | Key overrides (`vial_key_override_entry_t`) |
 
-The structs are vial-qmk's, little-endian, and are also the wire format. Storage version history
-(`dynamic_keymap.c`): 2 QMK settings, 3 + tap dance, 4 + combos / key override space, 5 32-byte
-settings. A version change resets the store once (see Flashing). Factory reset (Fn+Esc held ~3 s)
-or `EE_CLR` clears everything, including the Vial area and the engine's live state.
+Entries use `vial-qmk`'s little-endian wire layout directly. Storage version history in `src/smk/dynamic_keymap.c`: `2` QMK settings, `3` tap dance, `4` combos / key overrides, `5` 32-byte settings block. A version bump resets the store once on boot. Factory reset (`Fn+Esc` held 3 s or `EE_CLR`) clears everything including the Vial store and live engine state.
 
 ## Tools
 
-- [`tools/vial_probe.py`](../tools/vial_probe.py) — read-only check of the whole Vial protocol over
-  hidraw: VIA / Vial versions, UID, definition (optionally compared with a `vial.json`), encoder,
-  unlock, QMK settings, every tap dance / combo / key override, feature flags, VialRGB.
-- [`utils/flash_keep.py`](../utils/flash_keep.py) — the keep-settings flash.
+- [`tools/vial_probe.py`](../tools/vial_probe.py): read-only check of the Vial protocol over `hidraw` (VIA/Vial versions, UID, compressed definition compared against `vial.json`, encoder, unlock state, QMK settings, tap dance, combos, key overrides, feature flags, and VialRGB).
+- [`utils/flash_keep.py`](../utils/flash_keep.py): reads saved flash sectors before writing a new firmware image.
 
 ## Known gaps
 
-What to do about them, with sizes and options: [vial-roadmap.md](vial-roadmap.md).
+See [vial-roadmap.md](vial-roadmap.md) for code sizes and trade-offs.
 
-- **Auto Shift** and Vial's **Alt Repeat table**: left out for code space.
-- **Key overrides**: no activation by pressing a required mod / releasing a negative mod after the
-  trigger; no mods-only triggers.
-- **Mouse keys, MIDI, joystick, steno, Unicode, leader, swap hands, dynamic macros, `QK_REBOOT`**:
-  not implemented.
-- **More than 4 layers**: each layer costs 192 B of XRAM; 304 B are left.
-- **Stale raw HID reply**: if a host tool sends a request and exits without reading the reply, the
-  next tool reads that old reply first and stays one behind. `vial_probe.py` drains it on open; for
-  Vial / VIA, replug the keyboard. (A firmware fix needs a way to withdraw a queued EP2 IN packet on
-  the SH68F90, which is not documented.)
+- Auto Shift and Vial's custom Alt Repeat table are omitted to save code space.
+- Key overrides do not activate when a required mod is pressed or a negative mod is released after the trigger key is already down; mods-only triggers are unsupported.
+- Mouse keys, MIDI, joystick, steno, Unicode, leader key, swap hands, dynamic macros, and `QK_REBOOT` are not implemented.
+- More than 4 layers: each extra layer uses 192 B of XRAM (304 B left) and 192 B of store.
+- Stale raw HID reply: an unread request leaves the next host tool one reply behind. `vial_probe.py` drains stale packets on open; for Vial or VIA, replug the keyboard. Clearing a queued EP2 IN packet on the SH68F90 requires a hardware experiment.
+- RGB software conflict: if OpenRGB or another RGB app is actively controlling the keyboard on `0xFF60:0x0061`, Vial requests will time out until the RGB software stops output or is closed ("Lights Off" in OpenRGB is sufficient).
 
-## Budget (AULA F75, Vial build)
+## Memory budget (AULA F75 Vial release build)
 
-With `-Dautotype=false -Drf_diag=false`: code 56,074 / 58,368 B (2,294 B free), XRAM 3,792 / 4,096 B
-(304 B free). `autotype` is the Fn+Space anti-idle mode, `rf_diag` the Fn+R radio diagnostic
-overlay; turned off, their keys do nothing.
+With `-Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false`:
+
+- Flash: `56,074 / 58,368 B` (`2,294 B` free)
+- XRAM: `3,792 / 4,096 B` (`304 B` free)
+
+With `autotype` and `rf_diag` turned off, `Fn+Space` and `Fn+R` are no-ops.

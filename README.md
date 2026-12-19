@@ -1,110 +1,71 @@
 # Vial for the AULA F75, on SMK
 
-Open firmware for the **Epomaker × AULA F75** that speaks **[Vial](https://get.vial.today/)**: remap
-it, set up tap-hold, tap dance, combos, key overrides and lighting from Vial or
-[vial.rocks](https://vial.rocks) in a browser — on Linux, macOS and Windows — and move your layout to
-and from any other Vial keyboard. No vendor software, no JSON to load: the keyboard serves its own
-definition.
+Open-source firmware for the original Epomaker x AULA F75 (SinoWealth SH68F90A / BYK916) with Vial support. You can remap keys, configure tap-hold, tap dance, combos, key overrides, and lighting on [vial.rocks](https://vial.rocks) in a Chromium-based browser on Linux, macOS, and Windows without loading a JSON definition file.
 
 ![The AULA F75 in Vial (vial.rocks)](docs/images/vial-keymap.png)
 
-This is a downstream of **[SMK](https://github.com/karstx/smk)** (Small Mechanical Keyboard firmware,
-for SinoWealth 8051 keyboards) and its AULA F75 port (started by
-[Thaolia](https://github.com/Thaolia/smk_aulaF75) and continued here in
-[Dozairu/smk_aulaF75](https://github.com/Dozairu/smk_aulaF75)), with a Vial layer and a QMK-style
-key engine ported back from **[mathaimp](https://github.com/mathaimp)**'s fork
-([aula-f75-vial](https://github.com/mathaimp/aula-f75-vial)) — see [Credits](#credits).
+This repository ([Dozairu/smk_aulaF75](https://github.com/Dozairu/smk_aulaF75)) is a downstream fork of [SMK](https://github.com/karstx/smk) and [Thaolia/smk_aulaF75](https://github.com/Thaolia/smk_aulaF75), with Vial protocol support and a QMK-style action engine ported from [mathaimp/aula-f75-vial](https://github.com/mathaimp/aula-f75-vial). See [Credits](#credits).
+
+This firmware is for the classic SH68F90A AULA F75 only. It does not support the AULA F75 Ultra (`FFFE:00A9`, ARM WB32FQ95).
 
 ## What it adds
 
-- **Vial protocol 6** with VialRGB: the keyboard serves its compressed
-  definition, unlock with Esc + Enter, keymap / layers / encoder / macros / matrix tester.
-- **A QMK-style key engine** ([`src/smk/action.c`](src/smk/action.c), portable C, host-tested):
-  layers (`MO TG TO DF TT LM OSL`), mod-tap / layer-tap with tapping term, permissive hold, hold on
-  other key, retro tapping, quick tap; one-shot mods and layers; modded keycodes.
-- **Tap dance** (8), **combos** (8), **key overrides** (4) — configured from Vial's tabs.
-- **QMK settings**: tap-hold, combo term, one-shot keys, Grave Escape, Magic (NKRO, Caps/Ctrl,
-  Alt/GUI, Ctrl/GUI swaps…).
-- **Quantum keycodes**: `QK_BOOT`, `EE_CLR`, Caps Word, Repeat / Alt Repeat, Layer Lock, tri-layer,
-  Grave Escape, Space Cadet, combo on/off, the RGB / RM lighting keys.
-- **Lighting from Vial, SignalRGB & OpenRGB**: every Aula effect (single colour and rainbow),
-  speed, brightness, colour, plus per-key direct RGB streaming from both
-  **SignalRGB** (`0xF0`/`0xF1`) and **OpenRGB** (**VialRGB Direct Mode**, 80 physical keys) at full
-  `333.3 Hz` PWM refresh.
-- **Keep your setup across flashes** (`*_flash_keep`), or flash clean (`*_flash`).
-- **Wireless fixes**: 2.4 GHz / Bluetooth reports wait for the radio module's ACK and a lost frame is
-  healed — no dropped taps, no stuck auto-repeating keys.
-- **Battery at a glance**: hold **Fn+B** and the number row (1–0) shows the charge as a bar (green
-  above 50 %, orange to 50 %, red to 20 %); let go and it disappears.
-- **Mode-switch feedback**: flipping the switch sweeps a colour across the board: red for wired,
-  green for 2.4 GHz, blue for Bluetooth.
-- Smaller things: a clearer charging / full / low-battery status LED, `-Drgb_default_off`, a
-  media-first F-row (`-Dfn_row_media`), indicator toggle keys.
+- Vial protocol 6 with VialRGB: self-hosted compressed definition, Esc + Enter unlock, 4 layers, rotary encoder, macros, and matrix tester.
+- QMK-style action engine ([`src/smk/action.c`](src/smk/action.c), host-tested): `MO`, `TG`, `TO`, `DF`, `TT`, `LM`, `OSL`, `MT`/`LT` tap-hold options (tapping term, permissive hold, hold on other key press, retro tapping, quick tap), one-shot mods and layers, and modded keycodes.
+- 8 tap dances, 8 combos, 4 key overrides, QMK settings (tap-hold, combo term, one-shot keys, Grave Escape, Magic), and quantum keycodes (`QK_BOOT`, `EE_CLR`, Caps Word, Repeat / Alt Repeat, Layer Lock, tri-layer, Space Cadet, lighting keys).
+- Onboard Aula RGB effects plus per-key direct RGB streaming from SignalRGB (`0xF0`/`0xF1`) and OpenRGB (VialRGB Direct Mode, 80 physical keys) at a 333.3 Hz PWM refresh rate.
+- Wireless fixes for 2.4 GHz and Bluetooth: reports pace on the radio module's ACK and heal lost frames to prevent dropped taps and stuck repeats.
+- Hold `Fn+B` to show battery charge on keys `1` through `0` (green above 50%, orange up to 50%, red up to 20%).
+- Mode-switch color sweep: red for wired, green for 2.4 GHz, blue for Bluetooth.
+- Clearer `Esc`/`F1` charging, full, and low-battery indicator patterns, settings-preserving flashes (`--keep` / `*_flash_keep`), `-Drgb_default_off`, `-Dfn_row_media`, and indicator toggle keys.
 
-Everything about the Vial side — what works, settings, lighting names, storage, tools, known gaps:
-[docs/vial.md](docs/vial.md). The keyboard port itself (wireless, RGB engine, encoder…):
-[docs/keyboards/aula-f75.md](docs/keyboards/aula-f75.md).
+For Vial details, settings, effect names, storage layout, and memory budget, see [docs/vial.md](docs/vial.md). For pinout, RGB, wireless protocol, sleep, and recovery details, see [docs/keyboards/aula-f75.md](docs/keyboards/aula-f75.md).
 
-## Getting started (AULA F75)
+## Before you flash
 
-### ⚠️ Before you flash
+Flashing replaces your keyboard's firmware. Back up the stock firmware first and store that copy outside this repository, because the stock firmware is closed-source and is your only way back to factory behavior.
 
-***The code here is tested only on my own AULA F75; I am not liable for any damage done to your keyboard.***
+Do not unplug the cable during a flash, do not flash an image built for another keyboard, and do not flash on battery. Connect the USB cable and set the mode switch to wired. This firmware has only been tested on the author's own unit; other hardware revisions may differ, so you flash at your own risk.
 
-Flashing replaces the keyboard's firmware. It is reversible, but only if you **back up the stock
-firmware first** and keep the copy somewhere safe, outside this repository (it is close-sourced, and it is
-your only copy). The script below does that in one command. The way back, and what to do if a flash
-goes wrong, are in [Backup, going back to stock, recovery](#backup-going-back-to-stock-recovery).
+## Flash a release (no building)
 
-**Don't:** unplug during a flash; flash a build made for another keyboard; flash on battery (use the
-cable, switch on wired). This has been tested on one unit (classic F75); other hardware revisions may
-differ. You do this at your own risk.
+[`tools/flash.py`](tools/flash.py) (Python 3.9+, standard library only) downloads the latest release and `sinowisp`, verifies `SHA256SUMS`, prompts before writing, and flashes the keyboard.
 
-### Flash a release (no building)
-
-You don't need Nix or a compiler. [`tools/flash.py`](tools/flash.py) (Python 3.9+, nothing to
-install) downloads the latest release and the flasher, checks the image against `SHA256SUMS`, asks
-before it writes anything, and flashes. Download that one file:
+Download the script:
 
 ```sh
 curl -LO https://raw.githubusercontent.com/Dozairu/smk_aulaF75/aulaF75/tools/flash.py
 # or: wget https://raw.githubusercontent.com/Dozairu/smk_aulaF75/aulaF75/tools/flash.py
 ```
 
-(Windows PowerShell: `curl.exe -LO https://raw.githubusercontent.com/Dozairu/smk_aulaF75/aulaF75/tools/flash.py`.)
-Read it, then run it with the cable in and the mode switch on wired:
+On Windows PowerShell:
 
-```sh
-python3 flash.py --backup-only   # first time only, while the keyboard still has its STOCK firmware. DO NOT SKIP!
-python3 flash.py                 # flash the latest release (settings reset to defaults)
-python3 flash.py --keep          # ...or flash it and keep your keymap and settings, useful for reflashing.
-python3 flash.py --dry-run       # download and check everything, touch no keyboard
+```powershell
+curl.exe -LO https://raw.githubusercontent.com/Dozairu/smk_aulaF75/aulaF75/tools/flash.py
 ```
 
-> ### ⚠️ First, back up your stock firmware
->
-> Flashing replaces your keyboard's firmware, and a bad flash can leave it unusable. **Run
-> `python3 flash.py --backup-only` before anything else**, with the keyboard still on its stock
-> firmware and the cable in. It saves the stock firmware to `./f75_backup/` (with checksums): copy
-> that folder somewhere safe, because it is your only way back to stock.
+Connect the USB cable, set the mode switch to wired, and run:
 
-On Linux add `sudo` unless you installed the [udev rule](#linux-permissions). Use `--full` for the
-image with auto-type and radio diagnostics. Windows: `py flash.py ...`. It has been tested on Linux
-only (up to the flashing step; run it with `--dry-run` first).
+```sh
+python3 flash.py --backup-only   # First time only, on stock firmware. Saves to ./f75_backup/
+python3 flash.py                 # Flash latest release (resets keymap and settings)
+python3 flash.py --keep          # Flash latest release and keep your keymap and settings
+python3 flash.py --dry-run       # Download and verify without touching the keyboard
+```
 
-Then open Vial ([desktop](https://get.vial.today/) or [vial.rocks](https://vial.rocks) in a
-Chromium-based browser). The keyboard shows up as "AULA F75".
+Pass `--full` for the image that includes `Fn+Space` auto-type and `Fn+R` radio diagnostics. On Linux, run with `sudo` unless you installed the [udev rules](#linux-permissions). On Windows, run `py flash.py ...` (the script was tested primarily on Linux, so test with `--dry-run` first).
 
-A release that changes the storage layout can't keep your settings (the keyboard then starts from
-defaults, like a clean flash): save your layout in Vial first (File → Save current layout).
+Once flashed, open [vial.rocks](https://vial.rocks) in a Chromium-based browser. The keyboard appears as "AULA F75".
 
-### Backup, going back to stock, recovery
+Note on RGB software: if OpenRGB or another RGB app is actively controlling the keyboard, Vial will time out until you turn off the RGB software first ("Lights Off" in OpenRGB is sufficient).
 
-These use `sinowisp`, the flasher `flash.py` downloads for you (it keeps a copy in
-`~/.aula-f75-vial/sinowisp-*/`; other builds on the
-[sinowisp releases page](https://github.com/karstx/sinowisp/releases/latest)).
+If a release changes the storage layout version, `--keep` cannot migrate your saved data and the keyboard boots with defaults. Export your layout in Vial first (`File -> Save current layout`).
 
-**Back up by hand** (what `flash.py --backup-only` does):
+## Backup, going back to stock, and recovery
+
+These steps use `sinowisp` (cached by `flash.py` in `~/.aula-f75-vial/sinowisp-*/`, or downloaded from the [sinowisp releases page](https://github.com/karstx/sinowisp/releases/latest)).
+
+Manual backup:
 
 ```sh
 sudo sinowisp read -d aula-f75 -s full     --format bin f75_stock_full.bin
@@ -112,95 +73,66 @@ sudo sinowisp read -d aula-f75 -s firmware --format bin f75_stock_firmware.bin
 sha256sum f75_stock_*.bin > SHA256SUMS
 ```
 
-**Going back to stock** at any time. Write the **`firmware`** file (61,440 bytes), never the `full`
-one: that includes the bootloader, which `sinowisp` can't write and refuses ("Length Mismatch"):
+Restore stock firmware (always write the 61,440-byte `firmware` file, never the `full` file, because `sinowisp` cannot write the bootloader region and rejects it with "Length Mismatch"):
 
 ```sh
 sudo sinowisp write -d aula-f75 --format bin --reboot true --force f75_stock_firmware.bin
 ```
 
-**What `sinowisp` touches.** It writes the new firmware *through the keyboard's own factory
-bootloader* (the last 4 KB of flash, `0xF000–0xFFFF`), which it ***should*** never touch. As long as
-that bootloader can be reached, the keyboard can always be flashed again, including back to stock.
+`sinowisp` flashes the application (`0x0000-0xEFFF`) through the keyboard's factory ISP bootloader (`0xF000-0xFFFF`), which it leaves untouched. As long as that bootloader can be reached, you can always reflash over USB.
 
-**If a flash goes wrong:**
+| Symptom | Recovery path |
+| --- | --- |
+| Keyboard works normally over USB | Flash again normally; `sinowisp` asks the running firmware to jump to ISP. |
+| Interrupted flash, shows up as `0603:1020` over USB | Bootloader is waiting in ISP mode. Run `sinowisp write` again. |
+| Nothing over USB (hangs before USB starts) | Hardware JTAG recovery with [sinodude](https://github.com/karstx/sinodude), verified on this board with an ESP32-S3. See [Bootloader and JTAG recovery](docs/keyboards/aula-f75.md#bootloader-and-jtag-recovery). |
 
-| What you see | What to do |
-|---|---|
-| The keyboard works (types, shows up over USB) | Nothing special: flash again. `sinowisp` asks the running firmware to jump into the bootloader. |
-| Flash interrupted / keyboard dead, but it shows up as `0603:1020` when plugged in | The bootloader is waiting (it stays there when the firmware is incomplete). Flash again. |
-| Nothing at all over USB, ever (firmware hangs before USB starts) | Only hardware recovery: open the case and use the JTAG pads with [sinodude](https://github.com/karstx/sinodude) — verified on this board with an ESP32-S3; see [docs/keyboards/aula-f75.md](docs/keyboards/aula-f75.md) ("JTAG hardware recovery"). |
+## Flash manually (without `flash.py`)
 
-### Flash by hand (without the script)
-
-1. **Back up the stock firmware** (above). Do this first; it is your way back.
-
-2. **Download the firmware** from the [latest release](https://github.com/Dozairu/smk_aulaF75/releases/latest):
-   `aula-f75-vial-<version>.hex` (recommended) and `SHA256SUMS`. The `-full.hex` image also has the
-   Fn+Space auto-type mode and Fn+R radio diagnostics, with much less code space to spare. Check the
-   download against `SHA256SUMS` (`sha256sum`, `shasum -a 256` or `certutil -hashfile <file> SHA256`).
-
-3. **Flash.** Cable in, mode switch on wired, then (use the file name you downloaded; on Linux add
-   `sudo` unless you set up the [udev rule](#linux-permissions)):
+1. Back up the stock firmware first using the commands above.
+2. Download `aula-f75-vial-<version>.hex` (recommended) or `aula-f75-vial-<version>-full.hex` and `SHA256SUMS` from the [latest release](https://github.com/Dozairu/smk_aulaF75/releases/latest), and verify the checksum (`sha256sum`, `shasum -a 256`, or `certutil -hashfile <file> SHA256`).
+3. With the USB cable connected and the switch on wired, run a clean flash (add `sudo` on Linux if needed):
 
    ```sh
    sinowisp write -d aula-f75 --reboot true --force aula-f75-vial-v0.1.0.hex
    ```
 
-   `--force` skips `sinowisp`'s firmware size check. This is a **clean flash**: keymap, macros, Vial
-   settings and lighting go back to defaults.
-
-   **Updating and keeping your settings:** [`utils/flash_keep.py`](utils/flash_keep.py) (needs Python 3)
-   reads the current flash first and carries the saved-data sectors into the new image. If the read
-   fails, nothing is written. Download it next to the `.hex` and run:
+   To keep your existing keymap and settings, download [`utils/flash_keep.py`](utils/flash_keep.py) next to the `.hex` and run:
 
    ```sh
    python3 -I flash_keep.py --sinowisp ./sinowisp --device aula-f75 --keep 58368 60928 aula-f75-vial-v0.1.0.hex
    ```
 
-4. **Open Vial** as above.
+4. Open Vial (`File -> Load` if restoring a saved layout).
 
-### Build from source
+## Build from source
 
-1. **Get the code and the tools.** The build environment comes from [Nix](https://nixos.org/) (with
-   flakes enabled): `nix develop` gives SDCC, meson, `sinowisp` and the rest.
+The toolchain (SDCC, Meson, `sinowisp`, patched `ucsim-sh68f90`) is provided by [Nix](https://nixos.org/) with flakes enabled:
 
-   ```sh
-   git clone -b aulaF75 https://github.com/Dozairu/smk_aulaF75.git
-   cd smk_aulaF75
-   nix develop
-   ```
+```sh
+git clone -b aulaF75 https://github.com/Dozairu/smk_aulaF75.git
+cd smk_aulaF75
+nix develop
+```
 
-2. **Back up the stock firmware** — see [Backup](#backup-going-back-to-stock-recovery).
+Configure and compile (disabling `autotype` and `rf_diag` keeps `2,294 B` of flash free):
 
-3. **Build.** `autotype` (Fn+Space anti-idle mode) and `rf_diag` (Fn+R radio diagnostics) are
-   optional extras; leaving them out frees code space.
+```sh
+meson setup build-vial -Dvia=enabled -Dvial=enabled --buildtype=release \
+      -Dautotype=false -Drf_diag=false
+meson compile -C build-vial aula-f75_default_smk.hex
+```
 
-   ```sh
-   meson setup build-vial -Dvia=enabled -Dvial=enabled --buildtype=release \
-         -Dautotype=false -Drf_diag=false
-   meson compile -C build-vial aula-f75_default_smk.hex
-   ```
+Flash over USB with the switch on wired:
 
-4. **Flash** over USB, cable in, switch on wired:
+```sh
+meson compile -C build-vial aula-f75_default_flash        # clean flash (resets settings)
+meson compile -C build-vial aula-f75_default_flash_keep   # keeps keymap and settings
+```
 
-   ```sh
-   meson compile -C build-vial aula-f75_default_flash        # clean: everything to defaults
-   meson compile -C build-vial aula-f75_default_flash_keep   # keep your keymap and settings
-   ```
+## Linux permissions
 
-   Without root this needs a udev rule (below); otherwise run the above with `sudo` — the commands
-   are in [docs/vial.md](docs/vial.md).
-
-5. **Open Vial** ([desktop](https://get.vial.today/) or [vial.rocks](https://vial.rocks) in a
-   Chromium-based browser). The keyboard shows up as "AULA F75".
-
-### Linux permissions
-
-Vial needs read/write access to the keyboard's `hidraw` nodes, and `sinowisp` (the flasher) to its raw
-USB device, in normal mode (`258a:010c`) and in bootloader mode (`0603:1020`). Without that you get
-"permission denied". On most distributions, install the rules from
-[`utils/70-aula-f75-vial.rules`](utils/70-aula-f75-vial.rules), then unplug and replug the keyboard:
+Vial needs read/write access to `hidraw`, and `sinowisp` needs access to the raw USB device in both normal mode (`258a:010c`) and bootloader mode (`0603:1020`). Install [`utils/70-aula-f75-vial.rules`](utils/70-aula-f75-vial.rules), then unplug and replug the keyboard:
 
 ```sh
 sudo cp utils/70-aula-f75-vial.rules /etc/udev/rules.d/
@@ -218,62 +150,39 @@ services.udev.extraRules = ''
 '';
 ```
 
-**Wireless.** The mode switch selects wired / 2.4 GHz / Bluetooth. Bluetooth: Fn+1/2/3 picks a slot,
-the same key again (or Fn+`) starts pairing; the PC sees "AULA-F75 5.0 KB".
+## Wireless quick reference
+
+The physical slide switch selects Wired USB, 2.4 GHz, or Bluetooth. In Bluetooth mode, `Fn+1`, `Fn+2`, and `Fn+3` select slots 1-3. Pressing the already-active slot (or `Fn+` `` ` ``) starts pairing; the board advertises as `AULA-F75 5.0 KB`.
 
 ## Programming tools
 
 | Tool | Hardware | Interface | Notes |
-| ---- | -------- | --------- | ----- |
-| [sinowisp](https://github.com/karstx/sinowisp) | None, just USB | ISP | Writes the application through the board's ISP bootloader (stock or SMK's). Cannot write the bootloader region, so it can't recover a board whose bootloader is gone or unreachable. Used by the `*_flash` / `*_flash_keep` targets. |
-| [sinodude](https://github.com/karstx/sinodude) + [sinodude-serial](https://github.com/karstx/sinodude/tree/main/firmware) | Arduino Nano (ATmega328P/PB), or an ESP32-S3 port | ICP / JTAG | Reads and writes the whole flash, including the bootloader: the hardware recovery path. Used by the `*_full_flash` targets. |
-| [sinodude](https://github.com/karstx/sinodude) + SinoLink | SinoWealth SinoLink dongle | ICP | Same, through the vendor's dongle (`-Dicp_programmer=sinolink`). |
-| ProWriter + SinoLink | SinoWealth SinoLink dongle | ICP | SinoWealth's own Windows tool; write `<board>_<layout>_full.hex`. |
+| --- | --- | --- | --- |
+| [sinowisp](https://github.com/karstx/sinowisp) | USB cable only | ISP | Writes the application through the ISP bootloader (`*_flash`, `*_flash_keep`). Cannot write the bootloader region. |
+| [sinodude](https://github.com/karstx/sinodude) + [sinodude-serial](https://github.com/karstx/sinodude/tree/main/firmware) | Arduino Nano or ESP32-S3 | ICP / JTAG | Reads and writes full flash including bootloader (`*_full_flash`). Hardware recovery path. |
+| [sinodude](https://github.com/karstx/sinodude) + SinoLink | SinoLink dongle | ICP | Full flash write through SinoLink (`-Dicp_programmer=sinolink`). |
+| ProWriter + SinoLink | SinoLink dongle | ICP | SinoWealth Windows programmer; writes `<board>_<layout>_full.hex`. |
 
-SMK also ships [its own ISP bootloader](docs/bootloader.md) (hold **S + M + K** while plugging in to
-reach ISP whatever the firmware does). It can only be installed over ICP/JTAG; the flow above keeps
-the AULA factory bootloader instead.
+SMK also includes [its own ISP bootloader](docs/bootloader.md) (`S + M + K` cold-boot chord), which requires ICP/JTAG to install. The standard AULA F75 flow keeps the factory bootloader instead.
 
 ## Development
 
 ```sh
-meson setup build                                  # any board, default options
-meson compile -C build nuphy-air60_default_smk.hex # <board>_<layout>_smk.hex
-meson compile -C build nuphy-air60_default_flash   # write it with sinowisp
-meson test -C build-vial action                    # key engine unit + stress tests (host gcc)
+meson setup build
+meson compile -C build nuphy-air60_default_smk.hex
+meson test -C build sim-tests --print-errorlogs
+meson test -C build-vial action --print-errorlogs
 ```
 
-- **Options** (`meson configure`): `via`, `vial`, `nkro`, `sleep`, `rgb_default_off`,
-  `fn_row_media`, `autotype`, `rf_diag`, … — see [`meson.options`](meson.options).
-- **Simulator tests** (`tests/`, patched uCsim from the flake) exercise USB and the report path on
-  the NuPhy Air60 target; run them against a debug build (`--buildtype=debug`).
-- **[`tools/vial_probe.py`](tools/vial_probe.py)** checks the whole Vial protocol on a connected
-  keyboard, read-only.
-- **Debug console**: debug builds send their log as HID reports; `smk-console`
-  ([tools/smk-console](tools/smk-console)) prints them:
-  `cargo run --release --manifest-path tools/smk-console/Cargo.toml -- 258a:010c`.
+- Build options (`meson configure`): `via`, `vial`, `nkro`, `sleep`, `rgb_default_off`, `fn_row_media`, `autotype`, `rf_diag`. See [`meson.options`](meson.options).
+- Protocol probe: [`tools/vial_probe.py`](tools/vial_probe.py) inspects the Vial protocol over `hidraw` (read-only).
+- Debug console: debug builds (`--buildtype=debug`) stream `dprintf` output over HID; read it with [`tools/smk-console`](tools/smk-console): `cargo run --release --manifest-path tools/smk-console/Cargo.toml -- 258a:010c`.
 
-More: [VIA](docs/via.md), [Vial](docs/vial.md), [ISP bootloader](docs/bootloader.md), platform notes
-for the [SH68F90 / SH68F90A](docs/platforms/sh68f90.md), [SH68F881](docs/platforms/sh68f881.md) and
-[SH68F89](docs/platforms/sh68f89.md).
+Further reading: [VIA](docs/via.md), [Vial](docs/vial.md), [Vial roadmap](docs/vial-roadmap.md), [AULA F75 hardware & firmware](docs/keyboards/aula-f75.md), [AULA F75 stock firmware RE](docs/keyboards/aula-f75-stock-re.md), [ISP bootloader](docs/bootloader.md), and platforms ([SH68F90](docs/platforms/sh68f90.md), [SH68F881](docs/platforms/sh68f881.md), [SH68F89](docs/platforms/sh68f89.md)).
 
 ## Credits
 
-- **[SMK](https://github.com/karstx/smk)** by **Karolis Stasaitis ([karstx](https://github.com/karstx))**
-  and contributors — the firmware this is built on: the SinoWealth 8051 platform, USB stack, ISP
-  bootloader, build system and simulator tests, plus the
-  [sinowisp](https://github.com/karstx/sinowisp) and [sinodude](https://github.com/karstx/sinodude)
-  flashing tools. VIA / dynamic keymap support was started by aierm.
-  [SMK on Discord](https://discord.gg/SZFBDBuxrK).
-- **[aula-f75-vial](https://github.com/mathaimp/aula-f75-vial)** by **Mathai Mathew ([mathaimp](https://github.com/mathaimp))** —
-  forked from this repository and ported back here: the Vial protocol 6 implementation and VialRGB,
-  the QMK-style key action engine (layers, tap-hold, tap dance, combos, key overrides, QMK settings,
-  quantum keycodes) and its host test suite, wireless ACK pacing and frame healing, `flash_keep` and
-  [`tools/flash.py`](tools/flash.py), the hold-to-view Fn+B battery bar, and transport-coloured
-  mode-switch feedback.
-- **[smk_aulaF75](https://github.com/Thaolia/smk_aulaF75)** by **[Thaolia](https://github.com/Thaolia)**
-  (with commits from james and others) — the initial AULA F75 port that this repository is forked from,
-  reverse-engineered from a stock firmware dump: wireless (2.4 GHz / Bluetooth), the RGB engine and
-  effects, encoder, battery, indicators.
-- **[Vial](https://get.vial.today/)** and **[QMK](https://qmk.fm/)** — the protocol, GUI and the key
-  behaviours this firmware follows, so layouts stay portable.
+- [SMK](https://github.com/karstx/smk) by Karolis Stasaitis ([karstx](https://github.com/karstx)) and contributors: SinoWealth 8051 platform, USB stack, ISP bootloader, build system, simulator tests, `sinowisp`, and `sinodude`. VIA / dynamic keymap support was started by aierm. [SMK Discord](https://discord.gg/SZFBDBuxrK).
+- [aula-f75-vial](https://github.com/mathaimp/aula-f75-vial) by Mathai Mathew ([mathaimp](https://github.com/mathaimp)): Vial protocol 6, VialRGB, QMK-style `action.c` key engine and host tests, wireless ACK pacing and frame healing, `flash_keep`, `tools/flash.py`, `Fn+B` battery bar, and transport-colored mode-switch wipe.
+- [smk_aulaF75](https://github.com/Thaolia/smk_aulaF75) by [Thaolia](https://github.com/Thaolia) (with commits from james and others): initial AULA F75 port reverse-engineered from stock firmware (EUART0 wireless, RGB engine and effects, encoder, battery, indicators).
+- Vial and [QMK](https://qmk.fm/): protocol, configurator, and key behavior semantics.

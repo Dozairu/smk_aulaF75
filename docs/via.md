@@ -1,37 +1,38 @@
 # VIA and Dynamic Keymap Subsystem
 
-SMK supports on-the-fly key remapping and dynamic keymaps using the [VIA](https://caniusevia.com/) protocol over USB Raw HID.
+SMK supports live key remapping using the VIA protocol over USB Raw HID.
 
 ## Overview
 
-Historically, changing key bindings on SMK required modifying `layout.c` and recompiling the firmware. The Dynamic Keymap Subsystem provides:
+Without VIA, changing bindings requires editing `layout.c` and recompiling. The Dynamic Keymap subsystem adds:
 
-- **VIA v2 / v3 protocol implementation** over standard USB Raw HID (`0xFF60:0x61`, 32-byte reports).
-- **Persistent flash storage** with sector validation, wear reduction, and power-loss safety.
-- **Zero cost when disabled**: completely gated behind `-Dvia=disabled` (default), ensuring no flash or RAM footprint on unmodified configurations.
+- VIA v2 / v3 protocol over USB Raw HID (`0xFF60:0x61`, 32-byte reports). If RGB software is actively driving the same Raw HID endpoint, turn it off before connecting.
+- Persistent flash storage with sector validation, write-coalescing, and power-loss protection.
+- Zero footprint when disabled (`-Dvia=disabled`, the default).
 
 ## Enabling VIA
 
-To enable VIA and dynamic keymaps, configure the build with `-Dvia=enabled`:
+Configure the build with `-Dvia=enabled`:
 
 ```sh
 meson setup build -Dvia=enabled
-ninja -C build <keyboard>_default_smk.hex
+meson compile -C build <keyboard>_default_smk.hex
 ```
 
-When enabled on platforms using flash settings storage:
-- Compiler options `-DVIA_ENABLE=1` and `-DDYNAMIC_KEYMAP_ENABLE=1` are activated.
-- Dynamic keymap storage sectors are reserved in flash immediately below the user settings sector.
-- Firmware `--code-size` limit is adjusted automatically to protect the keymap flash region.
-- Endpoint 2 adds a bidirectional Raw HID interface for host communication.
+On platforms using flash settings storage, enabling VIA:
 
-## Flash Storage & Reliability
+- Defines `-DVIA_ENABLE=1` and `-DDYNAMIC_KEYMAP_ENABLE=1`.
+- Reserves dynamic keymap sectors in flash directly below the user settings sector.
+- Adjusts `--code-size` automatically so firmware code cannot overwrite the keymap sectors.
+- Enables Endpoint 2 as a bidirectional Raw HID interface.
 
-The dynamic keymap is stored in reserved flash sectors with built-in data integrity protections:
+## Flash storage and reliability
 
-- **Magic header and version check**: Verifies sector boundaries and schema compatibility.
-- **Checksum validation**: Detects partial or corrupt sector state across all layers.
-- **Two-phase atomic commit**: Sector payload is written with commit byte erased (`0xFF`); the commit marker (`0xA5`) is programmed strictly last. If power is interrupted mid-write, the firmware detects an uncommitted state and restores cleanly from default compiled layout tables.
-- **Write-coalescing**: Changes received over VIA are debounced in RAM for 1 second before triggering a flash erase/write cycle, preventing unnecessary flash wear during rapid key configuration.
+Dynamic keymap sectors include integrity and wear protections:
 
-Vial (tap dance, combos, key overrides, QMK settings, lighting) builds on top of this: see [vial.md](vial.md).
+- Magic header and version check verify sector boundaries and schema compatibility.
+- Checksum validation detects partial or corrupt sector contents across all layers.
+- Two-phase atomic commit writes the sector payload with the commit byte erased (`0xFF`), then programs the commit marker (`0xA5`) last. If power drops mid-write, the firmware ignores the uncommitted sector and restores default compiled keymaps.
+- Write-coalescing debounces VIA changes in RAM for 1 second before erasing and writing flash, reducing wear during interactive remapping.
+
+Vial (tap dance, combos, key overrides, QMK settings, lighting) builds on top of this store; see [vial.md](vial.md).
