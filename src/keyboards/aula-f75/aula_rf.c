@@ -104,16 +104,15 @@ _Static_assert(FREQ_SYS / 92 > 255000 && FREQ_SYS / 92 < 267000, "FREQ_SYS incom
 #define RF_CMD_REPORT_S 0x03 /* short frame: 10 B payload */
 #define RF_CMD_STATUS   0x06 /* status request -> 02 06 ... response */
 #define RF_CMD_NAME     0x09 /* Bluetooth name, 32 bytes */
-#define RF_CMD_SETTINGS 0x0B /* one parameter; sent when leaving wireless mode */
+#define RF_CMD_SETTINGS 0x0B /* one parameter; wired exit (0) and wireless sleep (0/1) */
+#define RF_CMD_SLEEP    0x0C /* radio sleep params (8, 7) before 0x0B 0 */
 #define RF_CMD_WIRED    0x0E /* switch to wired mode */
 
 /*
  * Not sent here, but recorded in the factory firmware: 0x04 (one parameter,
- * sent periodically with value 3), 0x08 (sub-command container), 0x0C (two
- * parameters, 7 and 8, sent from sleep preparation at `0x7D9B` when `[0x0E3B]`
- * is non-zero), and 0x0D (sending the battery percentage BACK to the module,
- * which is the one that gave it to us). They require data that this port does
- * not have.
+ * sent periodically with value 3), 0x08 (sub-command container), and 0x0D
+ * (sending the battery percentage BACK to the module, which is the one that
+ * gave it to us). They require data that this port does not have.
  *
  * The RECEIVED 0x08 container carries thirteen sub-codes, all decoded: five
  * configuration page writes (0x01 remap, 0x02 per-key lighting, 0x03 eight
@@ -1781,6 +1780,24 @@ void rf_sleep_prepare(void)
         return;
     }
     rf_tx_drain();
+    /*
+     * Match stock sleep preparation (0x7D85-0x7DB3, 0xAE50, 0xB0BC):
+     * connected ([0x0E3B] != 0) sends 0x0C (tx[2]=8, tx[3]=7) then 0x0B (0);
+     * disconnected sends 0x0B (1). RF_GATE_REPORT matches JNB P4.7, ret.
+     */
+    if (link_connected) {
+        if (rf_send_short(RF_CMD_SLEEP, 8, 7, RF_GATE_REPORT)) {
+            rf_tx_drain();
+            delay_ms(20);
+        }
+        if (rf_send_short(RF_CMD_SETTINGS, 0, 0, RF_GATE_REPORT)) {
+            rf_tx_drain();
+            delay_ms(20);
+        }
+    } else if (rf_send_short(RF_CMD_SETTINGS, 1, 0, RF_GATE_REPORT)) {
+        rf_tx_drain();
+        delay_ms(20);
+    }
     IEN1 &= (uint8_t)~_ES0;
     SCON = 0;
 }
@@ -1791,6 +1808,14 @@ void rf_sleep_wake(void)
         return;
     }
     rf_uart_init();
+    /* Wake the BK3632 from 0x0C/0x0B sleep (stock 0x7E88-0x7E95): pulse P0.2
+     * LOW as output for 20 ms, then release it back to input HIGH. */
+    P0_2 = 0;
+    P0CR |= 0x04;
+    P0_2 = 0;
+    delay_ms(20);
+    P0CR &= (uint8_t)~0x04;
+    P0_2 = 1;
     IEN1 |= _ES0;
 
     /*

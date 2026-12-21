@@ -25,7 +25,7 @@ Supported features:
 - [x] Discrete Caps Lock and `Esc`/`F1` white status indicators (`[row 0][col 14]`)
 - [x] Charger detection (`P3.4`, `P7.6`, `P7.7`) and wireless battery gauge (`Fn+B`)
 - [x] Wireless 2.4 GHz and Bluetooth (`aula_rf.c`, ACK-paced reports with lost-frame healing)
-- [~] Power-down sleep (`user_sleep.c`, transcribed from stock firmware, untested on hardware)
+- [x] Power-down sleep (`user_sleep.c`, verified on hardware for USB suspend and wireless inactivity including `0x0C`/`0x0B` radio sleep + 20 ms `P0.2` wake pulse; sleep current draw unmeasured)
 
 ## Default keymap and shortcuts
 
@@ -182,8 +182,8 @@ TX frames (`[0x01, cmd, ...]`, built only when `P4.7` is HIGH, with `P0.2` held 
 | `0x03` | 13 | Consumer / System / Mouse HID report (11 B queue slot, Report ID stripped) |
 | `0x06` | 6 | Status probe (`01 06 00 00 00 4E`) |
 | `0x09` | 32 | Push BT names (`"AULA-F75 3.0 KB "` and `"AULA-F75 5.0 KB "`) at startup |
-| `0x0B` | 6 | Wired switch cleanup param `0` |
-| `0x0C` | 6 | Radio sleep notification (`7, 8`) |
+| `0x0B` | 6 | Wired switch cleanup / connected sleep param `0`; disconnected sleep param `1` |
+| `0x0C` | 6 | Radio sleep notification (`tx[2]=8, tx[3]=7`, sent before `0x0B 0` when connected, matching `0xAE50`) |
 | `0x0D` | 6 | Damped battery percentage |
 | `0x0E` | 6 | Wired mode active notification |
 | `0xF0` / `0xF1` | 6 | ACKs for RX `0x03` and non-8 `0x08` frames |
@@ -213,13 +213,13 @@ RX frames:
 
 `user_sleep_ready()` and `user_sleep_cancel()` let the `Esc`/`F1` fade-out pattern finish before `sleep_task()` flushes pending settings (`settings_flush()`) and pauses `Timer2` and PWM.
 
-Wake and parking sequence (`user_sleep_prepare()`, transcribed from stock firmware, untested on hardware):
+Wake and parking sequence (`user_sleep_prepare()`, verified on hardware for USB suspend and wireless inactivity; sleep current draw unmeasured):
 
-1. `rf_sleep_prepare()` drains any in-flight EUART0 TX (preventing `tx_busy` from leaving `P0.2` stuck LOW), then sets `IEN1 &= ~_ES0` and `SCON = 0`.
+1. `rf_sleep_prepare()` drains any in-flight EUART0 TX, emits stock radio sleep (`0x0C` with `tx[2]=8, tx[3]=7` followed by `0x0B 0` when `link_connected`, or `0x0B 1` when disconnected, gated on `P4.7`), drains again, and sets `IEN1 &= ~_ES0` and `SCON = 0`.
 2. All 6 rows (`P7.0..3`, `P5.3..4`) become inputs with pull-ups; all 15 columns and `P4.5/6`, `P7.4`, `P0.5/6/7` are driven LOW before switching to output direction.
 3. Off-matrix parking sets `P0.0/1`, `P0.5/6`, `P7.4/7`, and `P4.5` to output LOW without pull-ups, `P0.7 = 1`, and `P7.6 = 0`.
 4. `extint_wake_arm()` clears `EXF1`, sets `IENC = 0xF3`, `EXF0 = 0x40`, `IEN0 |= 0x02` (`EX4`), and enters `PCON |= 0x02`.
-5. `user_sleep_wake()` must call `user_gpio_init()` before `rf_sleep_wake()`, restoring `P7.4` and `P4.5` to pull-up inputs before sampling the mode switch and reinitializing EUART0.
+5. `user_sleep_wake()` must call `user_gpio_init()` before `rf_sleep_wake()`, restoring `P7.4` and `P4.5` to pull-up inputs before sampling the mode switch, reinitializing EUART0, pulsing `P0.2` LOW for `20 ms` to wake the BK3632 (stock `0x7E88-0x7E95`), and re-enabling `_ES0`.
 
 ## Firmware architecture, options, and memory budget
 
@@ -252,7 +252,7 @@ Reused `user_settings` fields (avoids changing the shared `nvm.c` struct length)
 
 Release Vial memory budget (`-Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false`):
 
-- Flash: `56,074 / 58,368 B` (`2,294 B` free); remaining 6 KB holds 4 x 512 B dynamic/Vial store (`0xE400-0xEBFF`), 512 B `user_settings` (`0xEC00-0xEDFF`), 512 B trampoline marker (`0xEE00-0xEFFF`), and 4 KB factory bootloader (`0xF000-0xFFFF`).
+- Flash: `56,200 / 58,368 B` (`2,168 B` free); remaining 6 KB holds 4 x 512 B dynamic/Vial store (`0xE400-0xEBFF`), 512 B `user_settings` (`0xEC00-0xEDFF`), 512 B trampoline marker (`0xEE00-0xEFFF`), and 4 KB factory bootloader (`0xF000-0xFFFF`).
 - XRAM: `3,792 / 4,096 B` (`304 B` free).
 - Internal RAM: stack starts at `0x27` (`217 B` available).
 
@@ -273,10 +273,17 @@ The factory ISP bootloader (`0xF000-0xFFFF`) owns reset (`0x0000: LJMP 0xF000`):
 
 Hardware JTAG recovery has been verified on a physical AULA F75 using an ESP32-S3 (`ESP32-S3-Zero`) running `sinodude` at native 3.3 V CMOS (no external resistors or Zener diodes required):
 
-- `GPIO4 -> TCK`, `GPIO5 -> TMS`, `GPIO6 -> TDI`, `GPIO7 -> TDO`, `GND -> GND` on the PCB debug pads.
+- `GPIO4 -> TCK`, `GPIO5 -> TMS`, `GPIO6 -> TDI`, `GPIO7 -> TDO`, `GND -> GND` on the `J2` header below `U1` (`VDD`, `TCK`, `TDI`, `TMS`, `TDO`, `GND`).
 - The ESP32-S3 CDC-ACM port (`115200 8N1`, `VID_16C0&PID_05DF`) handles the 3-step `calibration()` timing window while the keyboard is power-cycled.
 - Flash a full image (`aula-f75_default_full.hex`, containing firmware + bootloader + reset/trampoline vectors):
 
 ```sh
 avrdude -C avrdude.conf -c sinodude -p sh68f90a -P COM7 -U flash:w:aula-f75_default_full.hex:i
 ```
+
+![AULA F75 PCB showing U1 (SH68F90A / J2) and U5 (BK3632 / J3, P00, P01)](../images/aula-f75-pcb-ics.jpg)
+
+PCB silkscreen (`...-2635-916-3632-V02`, `1.2MM 02.01.02.590A`, `SOAI 2023.10.11`):
+
+- Left: `U1` (LQFP64 SinoWealth SH68F90A / `BYK916`) with 6-pin ICP/JTAG header `J2` below it (`VDD`, `TCK`, `TDI`, `TMS`, `TDO`, `GND`).
+- Right: `U5` (SOP16 Beken BK3632 wireless SoC, paired with `Y1` `16.000 MHz` crystal and `ANT` matching network) with 6-pin SPI/JTAG header `J3` (`GND`, `CSN`, `MISO`, `MOSI`, `CLK`, `VCC`) and UART download test pads `P00` and `P01` directly below `U5`.

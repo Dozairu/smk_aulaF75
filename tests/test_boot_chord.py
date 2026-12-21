@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 from bootsim import BootSim, ACC, REG_B, ISP_KEY_A, ISP_KEY_B, PIN_STAGE_P5, PIN_STAGE_P7
-from devices import UcsimSession, KeyMatrix
+from devices import BOARD_PROFILES, KeyMatrix, UcsimSession, detect_board
 from sim import load_symbols
 
 SIM = BootSim()
@@ -51,7 +51,7 @@ class BootRun:
 
     def __init__(self, pressed):
         self.sess = UcsimSession(firmware=SIM.firmware)
-        self.matrix = KeyMatrix()
+        self.matrix = KeyMatrix(detect_board(SIM.firmware))
         for col, row in pressed:
             self.matrix.press(col, row)
         self.syms = load_symbols(Path(SIM.firmware).with_suffix(".map"))
@@ -108,7 +108,13 @@ class TestChord(unittest.TestCase):
 
     def test_a_key_outside_the_chord_does_nothing(self):
         keys = chord_keys()
-        other = next((col, row) for col in range(16) for row in range(5) if (col, row) not in keys)
+        profile = BOARD_PROFILES[detect_board(SIM.firmware)]
+        other = next(
+            (col, row)
+            for col in range(profile["cols"])
+            for row in range(profile["rows"])
+            if (col, row) not in keys
+        )
         self.assertEqual(self.run_with([other]), "app")
 
 

@@ -43,8 +43,9 @@ Tests:
 ```sh
 meson test -C build-vial action --print-errorlogs
 meson setup build
-meson compile -C build nuphy-air60_default_smk.hex
+meson compile -C build aula-f75_default_smk.hex aula-f75_boot.hex
 nix develop --command meson test -C build sim-tests --print-errorlogs
+nix develop --command env SMK_FIRMWARE="$PWD/build-vial/aula-f75_default_smk.hex" SMK_BOOTLOADER="$PWD/build-vial/aula-f75_boot.hex" meson test -C build-vial sim-tests --print-errorlogs
 ```
 
 CI formatting checks (`.github/workflows/build.yml`):
@@ -58,7 +59,7 @@ cargo clippy --manifest-path tools/smk-console/Cargo.toml --all-targets -- -D wa
 
 ## Memory and Flash Budget (Lean Release Vial Build)
 
-- Flash: `56,074 / 58,368 B` (`2,294 B` free)
+- Flash: `56,200 / 58,368 B` (`2,168 B` free)
 - XRAM: `3,792 / 4,096 B` (`304 B` free)
 - Internal RAM: stack starts at `0x27` (`217 B` available, `17 B` largest spare gap)
 

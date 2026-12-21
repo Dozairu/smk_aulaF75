@@ -19,7 +19,7 @@ Override targets with env vars SMK_UCSIM (simulator) and SMK_FIRMWARE (.hex).
 import unittest
 
 from sim import Sim
-from devices import Air60Sim
+from devices import BoardSim
 
 SIM = Sim()
 
@@ -42,13 +42,14 @@ class TestWorstCaseStack(unittest.TestCase):
     is the deepest *reachable* combination, not a provable global maximum."""
 
     def test_deepest_path_reaches_end_without_overflow(self):
-        kb = Air60Sim()
+        kb = BoardSim()
         try:
             kb.boot(usb=True)
             kb.paint_stack()                  # sentinel above the live frame
             kb.mark_usb_configured()          # enumerated host: usb_send_* gates on CONFIGURED
-            kb.matrix.press(1, 2)             # KC_A: real scan -> process_key_state -> EP1
-            reps = kb.scan_for_report()
+            kb.matrix.press(*kb.profile["key_a"])
+            kb.scan_for_report()
+            reps = kb.ep1_keyboard_reports()
             kb.nest_usb_descriptor()          # deepest USB ISR nested over the main loop
             peak = kb.stack_highwater()
             stack_base = kb.stack_base
@@ -60,7 +61,7 @@ class TestWorstCaseStack(unittest.TestCase):
         self.assertTrue(reps and reps[-1][2] == 0x04,
                         f"the real key path (KC_A) must have run; EP1 reports: {reps}")
         self.assertIn("EP0 IN", serr, "the deep USB ISR must have run to completion")
-        cap = Air60Sim.STACK_TOP - stack_base   # usable stack bytes for this build
+        cap = BoardSim.STACK_TOP - stack_base   # usable stack bytes for this build
         self.assertGreater(peak, 0, "stack high-water should be measurable")
         self.assertLess(peak, cap, f"stack peak {peak} must stay within {cap} bytes")
         print(f"\n[worst-case stack] deepest reached = {peak}/{cap} bytes")

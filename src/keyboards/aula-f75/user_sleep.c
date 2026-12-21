@@ -29,8 +29,9 @@
  * The write order matches the factory firmware and must remain so: driving pins
  * low precedes switching them to outputs.
  *
- * WARNING: Unverified on hardware. Incorrect parking means a keyboard that never
- * wakes up and must be reflashed.
+ * Sleep status: USB suspend and wireless inactivity power-down (including stock
+ * `0x0C` params `8, 7` / `0x0B` radio sleep and the 20 ms `P0.2` wake pulse)
+ * are verified on hardware; sleep current draw remains unmeasured.
  */
 
 /*

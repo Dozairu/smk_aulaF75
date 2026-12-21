@@ -43,7 +43,10 @@ def find_bootloader():
     candidates = (sorted(Path.cwd().glob("*_boot.hex"))
                   + sorted(REPO_ROOT.glob("build/*_boot.hex"))
                   + sorted(REPO_ROOT.glob("*_boot.hex")))
-    for c in candidates:  # prefer nuphy-air60 (the reference target)
+    for c in candidates:  # prefer aula-f75, then nuphy-air60
+        if "aula-f75" in c.name:
+            return str(c)
+    for c in candidates:
         if "nuphy" in c.name:
             return str(c)
     return str(candidates[0]) if candidates else None
@@ -72,7 +75,7 @@ class BootSim:
 
     def available(self):
         if not self.firmware or not Path(self.firmware).exists():
-            return "no bootloader .hex (build it: meson compile -C build nuphy-air60_boot.hex)"
+            return "no bootloader .hex (build it: meson compile -C build aula-f75_boot.hex)"
         try:
             subprocess.run([self.sim, "-v"], capture_output=True, timeout=10)
         except (OSError, subprocess.SubprocessError):

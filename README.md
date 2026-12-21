@@ -117,7 +117,7 @@ cd smk_aulaF75
 nix develop
 ```
 
-Configure and compile (disabling `autotype` and `rf_diag` keeps `2,294 B` of flash free):
+Configure and compile (disabling `autotype` and `rf_diag` keeps `2,168 B` of flash free):
 
 ```sh
 meson setup build-vial -Dvia=enabled -Dvial=enabled --buildtype=release \
@@ -171,8 +171,9 @@ SMK also includes [its own ISP bootloader](docs/bootloader.md) (`S + M + K` cold
 
 ```sh
 meson setup build
-meson compile -C build nuphy-air60_default_smk.hex
+meson compile -C build aula-f75_default_smk.hex aula-f75_boot.hex
 meson test -C build sim-tests --print-errorlogs
+SMK_FIRMWARE="$PWD/build-vial/aula-f75_default_smk.hex" SMK_BOOTLOADER="$PWD/build-vial/aula-f75_boot.hex" meson test -C build-vial sim-tests --print-errorlogs
 meson test -C build-vial action --print-errorlogs
 ```
 

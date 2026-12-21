@@ -6,7 +6,7 @@ Optional additions and hardening items for the Vial firmware. For current featur
 
 | Resource | Used | Free |
 | --- | --- | --- |
-| Code flash | `56,074 / 58,368 B` | `2,294 B` |
+| Code flash | `56,200 / 58,368 B` | `2,168 B` |
 | XRAM | `3,792 / 4,096 B` | `304 B` |
 | Saved-data store | `1,784 / 2,016 B` (4 x 512 B at `0xE400`) | `232 B` |
 
@@ -21,7 +21,7 @@ Code sizes below are estimates from SDCC listings of comparable functions.
 | Vial Alt Repeat table | ~1.3-1.5 KB | Yes (new store area, 8 x 6 B) | Unhides Repeat / Alt Repeat in Vial's key picker. |
 | 5th layer | Small | Yes | Uses 192 B XRAM (of 304 B free) and 192 B of store. |
 
-Combinations that fit in `2,294 B`: Auto Shift + key override extras (~1.05 KB) or Alt Repeat table + key override extras (~1.6 KB). Auto Shift + Alt Repeat (~2.25 KB) needs extra room.
+Combinations that fit in `2,168 B`: Auto Shift + key override extras (~1.05 KB) or Alt Repeat table + key override extras (~1.6 KB). Auto Shift + Alt Repeat (~2.25 KB) needs extra room.
 
 ## Ways to free more room
 
@@ -38,4 +38,3 @@ Combinations that fit in `2,294 B`: Auto Shift + key override extras (~1.05 KB) 
 
 - Simulator latency measurement: measure key-down to EP1 report latency in uCsim.
 - Faster matrix scan: not planned; full scan already runs at `333.3 Hz` (`3.0 ms`, `0 ms` eager press) locked to LED PWM timing.
-- Upstreaming: contribute the Vial layer back to upstream SMK or the AULA F75 port once settled.

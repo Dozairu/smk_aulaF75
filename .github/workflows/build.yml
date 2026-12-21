@@ -36,6 +36,99 @@ jobs:
         name: smk-${{ matrix.buildtype }}-${{ matrix.nkro == 'enabled' && 'nkro' || '6kro' }}
         path: build/*_smk.hex
 
+  aula-f75-variants:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+    - uses: cachix/install-nix-action@v31
+      with:
+        github_access_token: ${{ secrets.GITHUB_TOKEN }}
+    - uses: cachix/cachix-action@v17
+      with:
+        name: smk
+    - name: Setup variants
+      run: |
+        nix develop --command meson setup build-vial-lean -Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false
+        nix develop --command meson setup build-vial-full -Dvia=enabled -Dvial=enabled --buildtype=release
+        nix develop --command meson setup build-vial-opts -Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false -Dfn_row_media=true -Drgb_default_off=true
+        nix develop --command meson setup build-via -Dvia=enabled -Dvial=disabled --buildtype=release
+    - name: Run host action engine tests
+      run: nix develop --command meson test -C build-vial-lean action --print-errorlogs
+    - name: Build AULA F75 variants
+      run: |
+        nix develop --command meson compile -C build-vial-lean aula-f75_default_smk.hex aula-f75_boot.hex aula-f75_default_full.hex
+        nix develop --command meson compile -C build-vial-full aula-f75_default_smk.hex
+        nix develop --command meson compile -C build-vial-opts aula-f75_default_smk.hex
+        nix develop --command meson compile -C build-via aula-f75_default_smk.hex
+    - name: Print memory budgets
+      run: |
+        for d in build-vial-lean build-vial-full build-vial-opts build-via; do
+          echo "=== $d ==="
+          cat "$d/aula-f75_default_smk.mem"
+        done
+    - name: Stage firmware hex files
+      run: |
+        mkdir -p dist
+        cp build-vial-lean/aula-f75_default_smk.hex dist/aula-f75-vial-lean.hex
+        cp build-vial-full/aula-f75_default_smk.hex dist/aula-f75-vial-full.hex
+    - uses: actions/upload-artifact@v7
+      with:
+        name: aula-f75-variants-hex
+        path: dist/*.hex
+
+  win-flasher:
+    needs: aula-f75-variants
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v8
+      with:
+        name: aula-f75-variants-hex
+        path: dist
+    - name: Download and verify sinowisp.exe
+      shell: pwsh
+      run: |
+        python -c @'
+        import hashlib, pathlib, tarfile, urllib.request
+
+        url = "https://github.com/karstx/sinowisp/releases/download/v2.1.0/sinowisp-x86_64-pc-windows-msvc-v2.1.0.tar.gz"
+        expected_tar_sha = "63180e0d35fdd4e68834723fe2abec796e03cfdd1a168dc7745da83672ef71ab"
+        expected_exe_sha = "321910b82185567afb1bbb9520e08ccecc009382fb8c8d179096b9f54f6997d7"
+
+        work = pathlib.Path("work")
+        work.mkdir(parents=True, exist_ok=True)
+        tar_path = work / "sinowisp.tar.gz"
+        urllib.request.urlretrieve(url, tar_path)
+
+        tar_sha = hashlib.sha256(tar_path.read_bytes()).hexdigest()
+        assert tar_sha == expected_tar_sha, f"tar sha mismatch: {tar_sha}"
+
+        with tarfile.open(tar_path) as tf:
+            member = next((m for m in tf.getmembers() if m.isfile() and pathlib.Path(m.name).name == "sinowisp.exe"), None)
+            assert member is not None, "sinowisp.exe not found in archive"
+            exe_bytes = tf.extractfile(member).read()
+
+        exe_sha = hashlib.sha256(exe_bytes).hexdigest()
+        assert exe_sha == expected_exe_sha, f"exe sha mismatch: {exe_sha}"
+        (work / "sinowisp.exe").write_bytes(exe_bytes)
+        print("sinowisp.exe verified:", exe_sha)
+        '@
+    - name: Build and self-test Windows flasher
+      shell: pwsh
+      run: |
+        $shortSha = "${{ github.sha }}".Substring(0, 7)
+        python tools/win_flasher/build.py `
+          --sinowisp work/sinowisp.exe `
+          --hex dist/aula-f75-vial-lean.hex `
+          --output "win-dist/aula-f75-flasher-ci-$shortSha-windows-x64.exe" `
+          --version "ci-$shortSha"
+    - uses: actions/upload-artifact@v7
+      with:
+        name: win-flasher-exe
+        path: win-dist/aula-f75-flasher-*.exe
+
   sim-tests:
     runs-on: ubuntu-latest
     steps:
@@ -50,17 +143,25 @@ jobs:
         name: smk
         authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
     - name: Setup
-      run: nix develop --command meson setup build
-    - name: Build firmware (nuphy-air60)
-      run: nix develop --command meson compile -C build nuphy-air60_default_smk.hex
-    - name: Run simulator tests
-      run: nix develop --command meson test -C build sim-tests --print-errorlogs
+      run: |
+        nix develop --command meson setup build
+        nix develop --command meson setup build-vial -Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false
+    - name: Build simulator firmware targets
+      run: |
+        nix develop --command meson compile -C build aula-f75_default_smk.hex aula-f75_boot.hex nuphy-air60_default_smk.hex nuphy-air60_boot.hex
+        nix develop --command meson compile -C build-vial aula-f75_default_smk.hex aula-f75_boot.hex
+    - name: Run simulator tests (AULA F75 debug)
+      run: nix develop --command env SMK_FIRMWARE="$PWD/build/aula-f75_default_smk.hex" SMK_BOOTLOADER="$PWD/build/aula-f75_boot.hex" meson test -C build sim-tests --print-errorlogs
+    - name: Run simulator tests (AULA F75 Vial lean)
+      run: nix develop --command env SMK_FIRMWARE="$PWD/build-vial/aula-f75_default_smk.hex" SMK_BOOTLOADER="$PWD/build-vial/aula-f75_boot.hex" meson test -C build-vial sim-tests --print-errorlogs
+    - name: Run simulator tests (NuPhy Air60)
+      run: nix develop --command env SMK_FIRMWARE="$PWD/build/nuphy-air60_default_smk.hex" SMK_BOOTLOADER="$PWD/build/nuphy-air60_boot.hex" meson test -C build sim-tests --print-errorlogs
     - name: Upload meson testlog on failure
       if: failure()
       uses: actions/upload-artifact@v7
       with:
         name: sim-tests-testlog
-        path: build/meson-logs/testlog.txt
+        path: build*/meson-logs/testlog.txt
 
   smk-console:
     strategy:

@@ -17,7 +17,7 @@ from sim import (
     set_address, set_configuration, get_configuration, get_status_device,
     hid_set_idle, hid_get_idle, hid_set_protocol, hid_get_protocol,
 )
-from devices import Air60Sim
+from devices import Air60Sim, BOARD_PROFILES, BoardSim
 
 SIM = Sim()
 
@@ -82,14 +82,12 @@ class TestGetDescriptor(unittest.TestCase):
 
     def test_device_descriptor_vid_pid(self):
         """idVendor/idProduct live in the 2nd IN packet, so this only passes once
-        multi-packet reassembly works. Asserted for the nuphy-air60 reference."""
-        if "nuphy" not in (SIM.firmware or ""):
-            self.skipTest("VID/PID assertion is specific to nuphy-air60 firmware")
+        multi-packet reassembly works."""
         desc = SIM.reassemble(SIM.control_in(get_descriptor(DESC_DEVICE)))
         self.assertGreaterEqual(len(desc), 12)
         vid = desc[8] | (desc[9] << 8)
         pid = desc[10] | (desc[11] << 8)
-        self.assertEqual((vid, pid), (0x05AC, 0x024F))
+        self.assertEqual((vid, pid), BOARD_PROFILES[SIM.board]["vid_pid"])
 
 
 class TestIspJump(unittest.TestCase):
@@ -164,7 +162,7 @@ class TestKeyboardReport(unittest.TestCase):
     def test_6kro_report_carries_keycodes(self):
         """send_keyboard_report() must emit the pressed keycodes as an 8-byte EP1
         report (bytes 2..7 = keys; byte 0 = modifiers, sourced separately)."""
-        kb = Air60Sim()
+        kb = BoardSim()
         try:
             kb.boot(usb=True)
             kb.mark_usb_configured()
@@ -173,8 +171,13 @@ class TestKeyboardReport(unittest.TestCase):
             kb.close()
         self.assertTrue(reps, "send_keyboard_report() should emit an EP1 report")
         rpt = reps[-1]
-        self.assertEqual(len(rpt), 8, f"keyboard report is 8 bytes; got {rpt}")
-        self.assertEqual(rpt[2:8], [0x04, 0x05, 0x06, 0x00, 0x00, 0x00])
+        if kb.has_via:
+            self.assertEqual(len(rpt), 9, f"VIA keyboard report is 9 bytes; got {rpt}")
+            self.assertEqual(rpt[0], 0x03, f"expected REPORT_ID_KEYBOARD (0x03); got {rpt}")
+            self.assertEqual(rpt[3:9], [0x04, 0x05, 0x06, 0x00, 0x00, 0x00])
+        else:
+            self.assertEqual(len(rpt), 8, f"keyboard report is 8 bytes; got {rpt}")
+            self.assertEqual(rpt[2:8], [0x04, 0x05, 0x06, 0x00, 0x00, 0x00])
 
 
 class TestKeyEvent(unittest.TestCase):
@@ -187,13 +190,14 @@ class TestKeyEvent(unittest.TestCase):
     the pressed key's row low while its column is scanned."""
 
     def test_keypress_resolves_keycode_and_sends_report(self):
-        # col 1, row 2 = KC_A (0x04) in the default keymap (row 2 is CAPS,A,S,D,...)
-        kb = Air60Sim()
+        # Press KC_A in the target board's matrix and verify EP1 output.
+        kb = BoardSim()
         try:
             kb.boot(usb=True)
             kb.mark_usb_configured()
-            kb.matrix.press(1, 2)
-            reps = kb.scan_for_report()
+            kb.matrix.press(*kb.profile["key_a"])
+            kb.scan_for_report()
+            reps = kb.ep1_keyboard_reports()
         finally:
             kb.close()
         self.assertTrue(reps, "a keypress should produce an EP1 report")

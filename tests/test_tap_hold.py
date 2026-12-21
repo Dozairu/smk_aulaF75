@@ -15,33 +15,47 @@ MT(MOD_LSFT, KC_A). Keycodes are little-endian 16-bit words.
 
 import unittest
 
-from devices import Air60Sim
+from devices import BoardSim
+from sim import Sim
 
-MATRIX_COLS = 16          # src/keyboards/nuphy-air60/kbdef.h
+SIM = Sim()
 MT_LSFT_A = 0x2204        # QK_MOD_TAP | MOD_LSFT << 8 | KC_A
 KC_A = 0x04
 LSFT = 0x02
 
 
+def setUpModule():
+    reason = SIM.available()
+    if reason:
+        raise unittest.SkipTest(reason)
+
+
 class TestModTapTap(unittest.TestCase):
     def _patch_mod_tap(self, kb, col, row):
-        addr = kb._a("keymaps") + (row * MATRIX_COLS + col) * 2
-        kb.cmd("set mem rom 0x%x 0x%02x 0x%02x" % (addr, MT_LSFT_A & 0xFF, MT_LSFT_A >> 8))
+        if kb.has_via:
+            kb.raw_hid_exchange([0x05, 0, row, col, MT_LSFT_A >> 8, MT_LSFT_A & 0xFF])
+        else:
+            cols = kb.profile["cols"]
+            addr = kb._a("keymaps") + (row * cols + col) * 2
+            kb.cmd("set mem rom 0x%x 0x%02x 0x%02x" % (addr, MT_LSFT_A & 0xFF, MT_LSFT_A >> 8))
 
     def test_tap_reaches_host_as_press_then_release(self):
-        kb = Air60Sim()
+        kb = BoardSim()
         try:
             kb.boot(usb=True)
             kb.mark_usb_configured()
-            self._patch_mod_tap(kb, 1, 2)
+            col, row = kb.profile["key_a"]
+            self._patch_mod_tap(kb, col, row)
 
-            kb.matrix.press(1, 2)
+            kb.matrix.press(col, row)
             # Undecided while held (well under the 200 ms tapping term): nothing
             # may go out yet -- not A, not Shift.
-            before = len(kb.scan_for_report(max_hits=100))
-            kb.matrix.release(1, 2)
+            kb.scan_for_report(max_hits=100)
+            before = len(kb.ep1_keyboard_reports())
+            kb.matrix.release(col, row)
             kb.scan_for_report(max_hits=400)          # release debounce, then the tap
-            reps = kb.scan_for_report(max_hits=200)   # and its release
+            kb.scan_for_report(max_hits=200)          # and its release
+            reps = kb.ep1_keyboard_reports()
         finally:
             kb.close()
 

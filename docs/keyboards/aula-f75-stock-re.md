@@ -147,8 +147,8 @@ Complete stock EUART0 TX command table (`IDATA 0x33..`, header `0x01`, checksum 
 | `0x06` | 6 | Status poll (`0xED53`), every 100 sequencer idle passes; 3 misses release `P0.2` |
 | `0x08` | 23 | Container (`0xB093`): `[35]=0x13`, `[36]=opcode`, `[37]=count`, `[38]=seq`, `[39]=(sub<<4)\|len`, 14 B data |
 | `0x09` | 32 | BT names (`0xA376`) from `0xAF6D` (`"AULA-F75 3.0 KB "`) and `0xAF7D` (`"AULA-F75 5.0 KB "`) |
-| `0x0B` | 6 | Wired switch cleanup (`0xEED1` param `0`) |
-| `0x0C` | 6 | Sleep prep (`0x7D9B` params `7, 8`) |
+| `0x0B` | 6 | Wired switch cleanup / connected sleep (`0`), disconnected sleep (`1`) (`0xB0BC`, `0xEED1`, `0x7DA3`) |
+| `0x0C` | 6 | Sleep prep (`0x7D9B` / `0xAE50`): wire order `tx[2]=8, tx[3]=7` when `[0x0E3B] != 0`, before `0x0B 0` |
 | `0x0D` | 6 | Battery % (`0xB108`) |
 | `0x0E` | 6 | Wired mode notification (`0xEC85`) |
 | `0xF0` / `0xF1` | 6 | RX ACKs (`0xACE6`) |
@@ -168,7 +168,10 @@ Stock battery gauge (`0x801F`, called every 6th `02 06` frame) and encoder (`0x7
 
 ## BK3632 wireless SoC and hardware probing notes
 
+![AULA F75 PCB showing U1 (SH68F90A / J2) and U5 (BK3632 / J3, P00, P01)](../images/aula-f75-pcb-ics.jpg)
+
 - The BK3632 firmware lives inside the BK3632 itself, not inside the SH68F90A flash (stock 8051 image has only 60 free bytes at `0xEFC3`, max 512 B block entropy `6.53`, and max EUART0 TX frame `32 B`).
+- On the `...-2635-916-3632-V02` (`1.2MM 02.01.02.590A`, `SOAI 2023.10.11`) PCB, `U5` (right) is an SOP16 BK3632 paired with `Y1` (`16.000 MHz`) and the `ANT` matching network; SPI download/debug pads are broken out on `J3` (`GND`, `CSN`, `MISO`, `MOSI`, `CLK`, `VCC`) and BIM UART download pads are broken out on `P00` and `P01` directly below `U5`. `U1` (left) is the SH68F90A with its 6-pin ICP/JTAG header `J2` (`VDD`, `TCK`, `TDI`, `TMS`, `TDO`, `GND`).
 - Exact BK3632 core/memory specs are unverified. Sibling references: BK3633 V0.9 datasheet lists 32-bit RISC <= 80 MHz, 80 KB RAM, 500 KB flash, BT 5.2 + 2.4 GHz; BK3432 SDK uses ARM9E-S at 60 MHz and BIM UART bootloader.
 - BK3633 Table 4 lists download/debug multiplexing on `GPIOA[0..1]` (`DL_UART_TX` / `DL_UART_RX`, QFN32 pins 23 and 24) and `GPIOA[3..7]` (SPI/JTAG). Section 3.8 documents one-time NVM (eFUSE) per-unit flash encryption and permanent, irreversible disabling of download and debug interfaces. Whether Aula locked the F75's BK3632 is untested.
 - Why BYK916 reference SPI-ICP wiring does not apply: `fcn.0000EFA6` clears `SPCON` and `SPSTA` at boot, and SPI pins `P7.1..P7.4` are occupied by matrix rows 1-3 and the mode switch.

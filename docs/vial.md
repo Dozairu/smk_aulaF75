@@ -151,7 +151,7 @@ See [vial-roadmap.md](vial-roadmap.md) for code sizes and trade-offs.
 
 With `-Dvia=enabled -Dvial=enabled --buildtype=release -Dautotype=false -Drf_diag=false`:
 
-- Flash: `56,074 / 58,368 B` (`2,294 B` free)
+- Flash: `56,200 / 58,368 B` (`2,168 B` free)
 - XRAM: `3,792 / 4,096 B` (`304 B` free)
 
 With `autotype` and `rf_diag` turned off, `Fn+Space` and `Fn+R` are no-ops.
